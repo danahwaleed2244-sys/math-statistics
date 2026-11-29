@@ -303,7 +303,7 @@ body{background-color:var(--paper);
 /* ====== إعدادات النسخة (تتغير عند «تنزيل نسخة الطالبات بالإعدادات الجديدة») ====== */
 const CFG = /*CFG*/{"scriptUrl":"https://script.google.com/macros/s/AKfycbyu9dpGNV0JKix1fbMDrqHBtfblp2Bdfj1nb4_9zbhU6T8ea5O23V66_6C7IgFSHHKOWQ/exec","classes":[{"name":"١/٣","size":30},{"name":"٢/٣","size":21}]}/*ENDCFG*/;
 const APP = {
-  version:'1.5', versionDate:'2026-11-29',
+  version:'1.6', versionDate:'2026-11-29',
   trip:'رحلة الإحصاء والاحتمالات', /* اسم ورقة هذه الرحلة داخل جدول قوقل المشترك */
   title:'رحلة الرياضيات: الإحصاء والاحتمالات',
   school:'متوسطة السيل الصغير', admin:'إدارة تعليم الطائف',
@@ -2847,6 +2847,8 @@ const CERT={
 function certType(r){const sm=summary(r); if(!sm.allDone)return null;
   if(sm.pre!=null&&sm.post!=null&&sm.post<sm.pre)return 'musharaka';
   return sm.needRem>0?'injaz':'tamayuz'}
+/* تاريخ الشهادة = يوم إنهاء الطالبة آخر اختبار بعدي في الرحلة (وليس يوم إصدار المعلمة لها) */
+function certDate(r){const t=Math.max(0,...STAGES.map(s=>((r.stages||{})[s.id]?.post?.finishedAt)||0)); return t||r.created||Date.now()}
 function certEligible(){
   return recsF().map(r=>{const type=certType(r); return type?{r,type}:null}).filter(Boolean);
 }
@@ -2861,7 +2863,7 @@ async function certs(onlyNew){
    <div style="font-size:22px;margin-top:14px">تُمنح الطالبة</div><div style="font-size:40px;font-weight:700;margin:6px 0">${esc(e.r.name)}</div>
    <div style="font-size:21px">من الفصل ${esc(e.r.cls)} ${c.why()}</div>
    <div style="font-size:20px;margin-top:8px">${c.wish}</div>
-   <div style="display:flex;justify-content:space-between;margin-top:56px;font-size:20px;font-weight:700"><span>معلمة المادة<br>${APP.teacher}<br><img src="${TSIG}" alt="توقيع المعلمة" style="height:64px;width:auto;margin-top:4px"></span><span>${dH(Date.now())}</span><span>مديرة المدرسة<br>${APP.principal}</span></div></div>`,true)}).join('');
+   <div style="display:flex;justify-content:space-between;margin-top:56px;font-size:20px;font-weight:700"><span>معلمة المادة<br>${APP.teacher}<br><img src="${TSIG}" alt="توقيع المعلمة" style="height:64px;width:auto;margin-top:4px"></span><span>${dH(certDate(e.r))}</span><span>مديرة المدرسة<br>${APP.principal}</span></div></div>`,true)}).join('');
   TM.certs=TM.certs||{}; L.forEach(e=>TM.certs[e.r.id]={type:e.type,at:Date.now()}); await saveTM();
   showPdf(html,'Certificates-Math.pdf',true,'الشهادات ('+toAr(L.length)+')');
 }
