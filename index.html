@@ -1,7 +1,11 @@
 <!DOCTYPE html>
+<!-- © جميع الحقوق محفوظة — تصميم وإعداد معلمة الرياضيات أ/ لطفية الطلحي — متوسطة السيل الصغير -->
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta name="author" content="أ/ لطفية الطلحي — متوسطة السيل الصغير">
+<meta name="copyright" content="© جميع الحقوق محفوظة — تصميم وإعداد معلمة الرياضيات أ/ لطفية الطلحي — متوسطة السيل الصغير">
+
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#C2410C">
 <meta name="color-scheme" content="light">
@@ -1970,7 +1974,7 @@ function lateDays(rec){
 let ME=null, ALL=[], QUIZ=null;
 const app=()=>$('#app');
 function setView(h){app().innerHTML=h;window.scrollTo(0,0)}
-function footer(){return `<div class="foot">${esc(APP.title)} — ${esc(APP.school)}<br>النسخة ${toAr(APP.version)} — ${dH(APP.versionDate+'T12:00:00')} / ${dG(APP.versionDate+'T12:00:00')}م</div>`}
+function footer(){return `<div class="foot">${esc(APP.title)} — ${esc(APP.school)}<br>© تصميم وإعداد ${esc(APP.teacher)} — جميع الحقوق محفوظة<br>النسخة ${toAr(APP.version)} — ${dH(APP.versionDate+'T12:00:00')} / ${dG(APP.versionDate+'T12:00:00')}م</div>`}
 function inAppWarning(){
   const ua=navigator.userAgent||'';
   if(/Telegram|WhatsApp|FBAN|FBAV|Instagram|Snapchat|Line\//i.test(ua)||window.TelegramWebviewProxy)
@@ -2970,6 +2974,21 @@ async function boot(){
 }
 window.addEventListener('hashchange',()=>location.reload());
 boot();
+</script>
+<script>
+(()=>{const d=s=>decodeURIComponent(escape(atob(s))),N=d('2KMvINmE2LfZgdmK2Kkg2KfZhNi32YTYrdmK'),S=d('2YXYqtmI2LPYt9ipINin2YTYs9mK2YQg2KfZhNi12LrZitix'),C=d('wqkg2KzZhdmK2Lkg2KfZhNit2YLZiNmCINmF2K3ZgdmI2LjYqSDigJQg2KMvINmE2LfZgdmK2Kkg2KfZhNi32YTYrdmK');
+const e=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const g=`<svg xmlns='http://www.w3.org/2000/svg' width='340' height='200'><text x='170' y='100' transform='rotate(-22 170 100)' text-anchor='middle' font-family='Readex Pro,Tahoma,sans-serif' font-size='15' font-weight='600' fill='#221C46' fill-opacity='.075'>${e(N)} — ${e(S)}</text></svg>`;
+const w=document.createElement('div');w.id='mj-wm';w.setAttribute('aria-hidden','true');
+w.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:90;background-repeat:repeat;background-image:url("data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(g)))+'")';
+const r=document.createElement('div');r.id='mj-cr';r.textContent=C;
+r.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:70;pointer-events:none;text-align:center;font:600 11px/1.5 "Readex Pro",Tahoma,sans-serif;color:#625D80;background:rgba(246,244,255,.94);border-top:1px solid #E1DCF5;padding:4px 10px calc(4px + env(safe-area-inset-bottom,0px))';
+const st=document.createElement('style');st.textContent='body{padding-bottom:calc(34px + env(safe-area-inset-bottom,0px))!important}@media print{#mj-wm,#mj-cr{display:none!important}body{padding-bottom:0!important}}';
+const k=()=>{try{if(typeof APP==='object'&&APP){if(APP.teacher!==N)APP.teacher=N;if(APP.school!==S)APP.school=S}}catch(x){}
+ if(!document.head.contains(st))document.head.appendChild(st);
+ if(!document.body)return;if(!document.body.contains(w))document.body.appendChild(w);if(!document.body.contains(r))document.body.appendChild(r);
+ if(r.textContent!==C)r.textContent=C;if(w.style.display==='none'||r.style.display==='none'){w.style.display='';r.style.display=''}};
+k();new MutationObserver(k).observe(document.body,{childList:true});setInterval(k,2500);})();
 </script>
 </body>
 </html>
