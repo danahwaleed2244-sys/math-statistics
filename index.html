@@ -307,7 +307,7 @@ body{background-color:var(--paper);
 /* ====== إعدادات النسخة (تتغير عند «تنزيل نسخة الطالبات بالإعدادات الجديدة») ====== */
 const CFG = /*CFG*/{"scriptUrl":"https://script.google.com/macros/s/AKfycbyu9dpGNV0JKix1fbMDrqHBtfblp2Bdfj1nb4_9zbhU6T8ea5O23V66_6C7IgFSHHKOWQ/exec","classes":[{"name":"١/٣","size":30},{"name":"٢/٣","size":21}]}/*ENDCFG*/;
 const APP = {
-  version:'1.7', versionDate:'2026-11-29',
+  version:'1.8', versionDate:'2026-12-05',
   trip:'رحلة الإحصاء والاحتمالات', /* اسم ورقة هذه الرحلة داخل جدول قوقل المشترك */
   title:'رحلة الرياضيات: الإحصاء والاحتمالات',
   school:'متوسطة السيل الصغير', admin:'إدارة تعليم الطائف',
@@ -1884,8 +1884,9 @@ async function rsaEncPin(pin){ try{ if(!TM.teacher||!TM.teacher.pub) return '';
 
 /* ================= التخزين: Google Sheets أو الجهاز ================= */
 /* كل رحلة لها مفاتيح تخزين خاصة بها (الرحلات على نفس النطاق) */
+const LEGACY_LS=APP.trip==='رحلة الأعداد والعمليات'; /* المفاتيح القديمة بلا لاحقة تخص رحلة الأعداد فقط */
 const LS={_k(k){return k==='mj_url'?k:k+'@'+APP.trip},
-          get(k,d){try{let v=localStorage.getItem(this._k(k)); if(v==null&&(k==='mj_me'||k.indexOf('mj_rec_')===0)) v=localStorage.getItem(k); if(v==null) return d; const x=JSON.parse(v); return x==null?d:x}catch(e){return d}},
+          get(k,d){try{let v=localStorage.getItem(this._k(k)); if(v==null&&LEGACY_LS&&(k==='mj_me'||k.indexOf('mj_rec_')===0)) v=localStorage.getItem(k); if(v==null) return d; const x=JSON.parse(v); return x==null?d:x}catch(e){return d}},
           set(k,v){try{localStorage.setItem(this._k(k),JSON.stringify(v))}catch(e){}}, del(k){try{localStorage.setItem(this._k(k),'null')}catch(e){}}};
 function scriptUrl(){return (LS.get('mj_url','')||CFG.scriptUrl||'').trim()}
 const DB={
@@ -1987,8 +1988,12 @@ function copyLink(){const u=location.href.split('#')[0];(navigator.clipboard?nav
 /* حفظ تقدم الطالبة: في الجهاز فورًا وفي Google Sheets أولًا بأول */
 let saveT=null;
 function saveMe(now){ if(!ME) return; ME.lastSeen=Date.now(); ME.updated=Date.now(); LS.set('mj_rec_'+ME.id,ME);
-  clearTimeout(saveT); const go=()=>DB.save(ME).catch(()=>{}); if(now) go(); else saveT=setTimeout(go,1200) }
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'&&ME){ clearTimeout(saveT); DB.save(ME).catch(()=>{}) } });
+  clearTimeout(saveT); const go=async()=>{PENDING=false; try{ if(await staleCheck()) return }catch(e){} DB.save(ME).catch(()=>{})}; if(now) go(); else {PENDING=true; saveT=setTimeout(go,1200)} }
+let PENDING=false;
+/* إذا أعادت المعلمة المحاولة أو حذفت السجل، لا تُعيد نسخة الجوال القديمة الكتابة فوقه */
+async function staleCheck(){ if(!ME||!DB.remote()) return false; let r=null; try{r=await DB.get(ME.id)}catch(e){return false}
+  if(r&&(r.deleted||(r.resetAt||0)>(ME.resetAt||0))){ const id=ME.id; ME=null; clearTimeout(saveT); PENDING=false; LS.del('mj_me'); LS.del('mj_rec_'+id); toast('حدّثت المعلمة بياناتك. سجّلي دخولك من جديد 🌿',5000); startStudent(); return true } return false }
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'&&ME&&PENDING){ clearTimeout(saveT); PENDING=false; DB.save(ME).catch(()=>{}) } else if(document.visibilityState==='visible'&&ME){ staleCheck().catch(()=>{}) } });
 
 /* ================= الدخول ================= */
 function startStudent(){
@@ -2027,7 +2032,7 @@ function forgetMe(){LS.del('mj_me');toast('تمت إزالة الاسم من ه�
 async function resumeMe(){
   const me=LS.get('mj_me',null); if(!me) return startStudent();
   let rec=LS.get('mj_rec_'+me.id,null);
-  try{const r=await DB.get(me.id); if(r&&(!rec||(r.updated||0)>(rec.updated||0))) rec=r}catch(e){}
+  try{const r=await DB.get(me.id); if(r&&(r.deleted||!rec||(r.updated||0)>(rec.updated||0)||(r.resetAt||0)>(rec.resetAt||0))) rec=r}catch(e){}
   if(!rec||rec.deleted){LS.del('mj_me');return startStudent()}
   if(!rec.pinHash){ME=rec;return choosePin(false)}
   ME=rec; home();
@@ -2062,7 +2067,7 @@ function gotRecord(rec){
 async function checkPin(){
   const p=toEn($('#pn').value).replace(/\D/g,'');
   if((await sha(ME.pinSalt+':'+p))!==ME.pinHash){$('#er').textContent='الرقم السري غير صحيح.';return}
-  const local=LS.get('mj_rec_'+ME.id,null); if(local&&(local.updated||0)>(ME.updated||0)) ME=local;
+  const local=LS.get('mj_rec_'+ME.id,null); if(local&&!local.deleted&&(local.resetAt||0)>=(ME.resetAt||0)&&(local.updated||0)>(ME.updated||0)) ME=local;
   LS.set('mj_me',{id:ME.id,name:ME.name,cls:ME.cls}); home();
 }
 /* رمز التسجيل */
@@ -2568,18 +2573,28 @@ async function mergeRecs(ida,idb){
 }
 
 /* ---------- سجل الطالبات ---------- */
-function rowData(r){const sm=summary(r,F.sid||null);return{r,sm,name:r.name,cls:r.cls,done:sm.done,pre:sm.pre,post:sm.post,imp:sm.imp,g:grade(sm.post)}}
+function finDate(r){ if(!summary(r).allDone) return null; return Math.max(0,...STAGES.map(s=>((r.stages||{})[s.id]?.post?.finishedAt)||0))||null }
+const fmtDT=t=>{ if(!t) return '—'; try{return new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-arab',{day:'numeric',month:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Riyadh'}).format(new Date(t))}catch(e){return new Date(t).toLocaleString()} };
+function rowData(r){const sm=summary(r,F.sid||null);return{r,sm,name:r.name,cls:r.cls,done:sm.done,pre:sm.pre,post:sm.post,imp:sm.imp,g:grade(sm.post),ent:r.created||null,seen:r.lastSeen||null,fin:finDate(r)}}
 function tStudents(){
   const rows=recsF().map(rowData); const k=SORT.k;
   rows.sort((a,b)=>{const x=a[k],y=b[k];if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;return (typeof x==='string'?x.localeCompare(y,'ar'):x-y)*SORT.d});
   const th=(key,t)=>`<th data-k="${key}">${t}${SORT.k===key?(SORT.d>0?' ▲':' ▼'):''}</th>`;
-  TB(`<p class="small muted">${toAr(rows.length)} طالبة. اضغطي عنوان العمود للترتيب.</p><div class="tw"><table class="dt"><thead><tr>${th('name','الاسم')}${th('cls','الفصل')}${th('done','المراحل')}${th('pre','القبلي')}${th('post','البعدي')}${th('imp','التحسن')}${th('g','التقدير')}<th>شارات</th><th>إجراءات</th></tr></thead><tbody>
-   ${rows.map(d=>`<tr><td><b>${esc(d.name)}</b></td><td>${esc(d.cls)}</td><td class="n">${toAr(d.done)}/${toAr(STAGES.length)}</td><td class="n">${pct(d.pre)}</td><td class="n">${pct(d.post)}</td>
+  TB(`<p class="small muted">${toAr(rows.length)} طالبة. اضغطي عنوان العمود للترتيب.</p><div class="tw"><table class="dt"><thead><tr>${th('name','الاسم')}${th('cls','الفصل')}${th('ent','الدخول')}${th('seen','آخر دخول')}${th('fin','الإنهاء')}${th('done','المراحل')}${th('pre','القبلي')}${th('post','البعدي')}${th('imp','التحسن')}${th('g','التقدير')}<th>شارات</th><th>إجراءات</th></tr></thead><tbody>
+   ${rows.map(d=>`<tr><td><b>${esc(d.name)}</b></td><td>${esc(d.cls)}</td><td class="n small">${fmtDT(d.ent)}</td><td class="n small">${fmtDT(d.seen)}</td><td class="n small">${fmtDT(d.fin)}</td><td class="n">${toAr(d.done)}/${toAr(STAGES.length)}</td><td class="n">${pct(d.pre)}</td><td class="n">${pct(d.post)}</td>
      <td class="n">${d.imp==null?'—':(d.imp>0?'+':'')+pct(d.imp)}</td><td>${d.g}</td><td>${badges(d.r)}</td>
      <td><div class="acts"><button title="ولي الأمر" onclick="parentModal('${d.r.id}')">📲</button><button title="الرقم السري" onclick="pinModal('${d.r.id}')">🔑</button>
-     <button title="تقرير PDF" onclick="indivReport(['${d.r.id}'])">PDF</button><button title="حذف" onclick="delRec('${d.r.id}')">🗑️</button></div></td></tr>`).join('')}
+     <button title="تقرير PDF" onclick="indivReport(['${d.r.id}'])">PDF</button><button title="إعادة المحاولة (تصفير الإجابات مع بقاء الاسم والرقم السري)" onclick="resetRec('${d.r.id}')">↺</button><button title="حذف" onclick="delRec('${d.r.id}')">🗑️</button></div></td></tr>`).join('')}
    </tbody></table></div>`);
   $$('th[data-k]').forEach(h=>h.onclick=()=>{const k=h.dataset.k;SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:1};tStudents()});
+}
+async function resetRec(id){
+  const r=RECS.find(x=>x.id===id); if(!r) return;
+  if(!confirm(`إعادة المحاولة للطالبة «${r.name}» في هذه الرحلة؟\nتُصفَّر إجاباتها ويبقى اسمها ورقمها السري، وتُحفظ ملخصات نتائجها السابقة في سجلها.`)) return;
+  const sm=summary(r); const prev={at:Date.now(),cert:certType(r)||null,pre:sm.pre!=null?Math.round(sm.pre):null,post:sm.post!=null?Math.round(sm.post):null,done:sm.done,entered:r.created||null,finished:finDate(r)};
+  r.history=(r.history||[]).concat([prev]).slice(-5); r.stages={}; r.resetAt=Date.now(); r.resetCount=(r.resetCount||0)+1;
+  try{ if(TM.certs&&TM.certs[r.id]){ delete TM.certs[r.id]; await saveTM() } }catch(e){}
+  await DB.save(r); toast('تمت إعادة المحاولة. تدخل الطالبة بنفس اسمها ورقمها السري'); refreshT();
 }
 async function delRec(id){const r=RECS.find(x=>x.id===id);if(!confirm(`حذف «${r.name}» نهائيًا؟`))return;await DB.del(id,T.auth);toast('تم الحذف');refreshT()}
 async function pinModal(id){
@@ -2843,7 +2858,8 @@ function indivReport(ids,forParent){
      ${STAGES.map(s=>{const i=stInfo(r,s.id);return `<tr><td style="text-align:start">${s.title}</td><td>${pct(i.pre)}</td><td>${pct(i.post)}</td><td>${i.imp==null?'—':pct(i.imp)}</td><td>${i.post!=null?grade(i.post):'—'}</td><td>${i.needRem?(i.remDone?pct(i.remScore):'لم يكتمل'):'—'}</td></tr>`}).join('')}</tbody></table>
      <h2>الملخص</h2><table><tbody><tr><th>المراحل المنجزة</th><td>${toAr(sm.done)} من ${toAr(STAGES.length)}</td><th>متوسط البعدي</th><td>${pct(sm.post)}</td></tr>
      <tr><th>متوسط القبلي</th><td>${pct(sm.pre)}</td><th>التقدير العام</th><td><b>${grade(sm.post)}</b></td></tr>
-     <tr><th>متوسط التحسن</th><td>${sm.imp==null?'—':pct(sm.imp)}</td><th>تقييم ولي الأمر</th><td>${r.parent?'★'.repeat(r.parent.stars):'—'}</td></tr></tbody></table>
+     <tr><th>متوسط التحسن</th><td>${sm.imp==null?'—':pct(sm.imp)}</td><th>تقييم ولي الأمر</th><td>${r.parent?'★'.repeat(r.parent.stars):'—'}</td></tr>
+     <tr><th>تاريخ الدخول</th><td>${fmtDT(r.created)}</td><th>تاريخ إنهاء الرحلة</th><td>${fmtDT(finDate(r))}</td></tr></tbody></table>
      ${sm.needRem>sm.remDone?'<p style="color:#E5396B;font-weight:700">🔁 تحتاج ابنتكم إلى إكمال الخطة العلاجية في بعض المراحل.</p>':''}
      <p>سلم التقدير حسب البعدي: ممتاز ٩٠–١٠٠، جيد جدًا ٨٠–٨٩، جيد ٧٠–٧٩، مقبول ٦٠–٦٩، ضعيف أقل من ٦٠.</p>${pSig()}`)}).join('');
   const one=ids.length===1?RECS.find(x=>x.id===ids[0]):null;
@@ -2852,8 +2868,8 @@ function indivReport(ids,forParent){
   if(forParent&&one) setTimeout(()=>{const b=document.createElement('div');b.className='sunbox small';b.innerHTML='بعد إرسال الملف من «📤 مشاركة PDF» اختاري محادثة ولي الأمر في واتساب.';const box=$('#mdl .box');if(box)box.insertBefore(b,box.children[2]);logContact('st:'+one.id,'result',one.name,true)},50);
 }
 function exportCsv(){
-  const head=['الاسم','الفصل',...STAGES.flatMap(s=>[s.title+' قبلي',s.title+' بعدي',s.title+' التحسن',s.title+' علاجي']),'متوسط القبلي','متوسط البعدي','التحسن','التقدير','مرات الخروج','تسرّع','تقييم ولي الأمر'];
-  const rows=recsF().map(r=>{const sm=summary(r);return [r.name,r.cls,...STAGES.flatMap(s=>{const i=stInfo(r,s.id);return[i.pre??'',i.post??'',i.imp??'',i.remScore??'']}),sm.pre!=null?Math.round(sm.pre):'',sm.post!=null?Math.round(sm.post):'',sm.imp!=null?Math.round(sm.imp):'',grade(sm.post),r.exitsTotal||0,r.rushed||0,r.parent?r.parent.stars:'']});
+  const head=['الاسم','الفصل',...STAGES.flatMap(s=>[s.title+' قبلي',s.title+' بعدي',s.title+' التحسن',s.title+' علاجي']),'متوسط القبلي','متوسط البعدي','التحسن','التقدير','مرات الخروج','تسرّع','تقييم ولي الأمر','تاريخ الدخول','آخر دخول','تاريخ الإنهاء'];
+  const rows=recsF().map(r=>{const sm=summary(r);return [r.name,r.cls,...STAGES.flatMap(s=>{const i=stInfo(r,s.id);return[i.pre??'',i.post??'',i.imp??'',i.remScore??'']}),sm.pre!=null?Math.round(sm.pre):'',sm.post!=null?Math.round(sm.post):'',sm.imp!=null?Math.round(sm.imp):'',grade(sm.post),r.exitsTotal||0,r.rushed||0,r.parent?r.parent.stars:'',fmtDT(r.created),fmtDT(r.lastSeen),fmtDT(finDate(r))]});
   const csv='\uFEFF'+[head,...rows].map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\r\n');
   const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv); a.download='Results-Math.csv'; document.body.appendChild(a); a.click(); a.remove(); toast('تم تنزيل Results-Math.csv');
 }
