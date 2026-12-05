@@ -1992,7 +1992,8 @@ function saveMe(now){ if(!ME) return; ME.lastSeen=Date.now(); ME.updated=Date.no
 let PENDING=false;
 /* إذا أعادت المعلمة المحاولة أو حذفت السجل، لا تُعيد نسخة الجوال القديمة الكتابة فوقه */
 async function staleCheck(){ if(!ME||!DB.remote()) return false; let r=null; try{r=await DB.get(ME.id)}catch(e){return false}
-  if((r&&(r.deleted||(r.resetAt||0)>(ME.resetAt||0)))||(!r&&ME.pinHash)){ const id=ME.id; ME=null; clearTimeout(saveT); PENDING=false; LS.del('mj_me'); LS.del('mj_rec_'+id); toast('حدّثت المعلمة بياناتك. سجّلي دخولك من جديد 🌿',5000); startStudent(); return true } return false }
+  if(r) ME.synced=true;
+  if((r&&(r.deleted||(r.resetAt||0)>(ME.resetAt||0)))||(!r&&ME.synced)){ const id=ME.id; ME=null; clearTimeout(saveT); PENDING=false; LS.del('mj_me'); LS.del('mj_rec_'+id); toast('حدّثت المعلمة بياناتك. سجّلي دخولك من جديد 🌿',5000); startStudent(); return true } return false }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'&&ME&&PENDING){ clearTimeout(saveT); PENDING=false; DB.save(ME).catch(()=>{}) } else if(document.visibilityState==='visible'&&ME){ staleCheck().catch(()=>{}) } });
 
 /* ================= الدخول ================= */
@@ -2032,7 +2033,7 @@ function forgetMe(){LS.del('mj_me');toast('تمت إزالة الاسم من ه�
 async function resumeMe(){
   const me=LS.get('mj_me',null); if(!me) return startStudent();
   let rec=LS.get('mj_rec_'+me.id,null);
-  try{ if(DB.remote()){ const r=await DB.get(me.id); if(!r){ LS.del('mj_me'); LS.del('mj_rec_'+me.id); toast('لم يعد لديك سجل في الرحلة. ابدئي من جديد باسمك 🌿',5000); return startStudent() } if(r.deleted||!rec||(r.updated||0)>(rec.updated||0)||(r.resetAt||0)>(rec.resetAt||0)) rec=r } }catch(e){}
+  try{ if(DB.remote()){ const r=await DB.get(me.id); if(!r&&rec&&rec.synced){ LS.del('mj_me'); LS.del('mj_rec_'+me.id); toast('لم يعد لديك سجل في الرحلة. ابدئي من جديد باسمك 🌿',5000); return startStudent() } if(r&&(r.deleted||!rec||(r.updated||0)>(rec.updated||0)||(r.resetAt||0)>(rec.resetAt||0))) rec=r } }catch(e){}
   if(!rec||rec.deleted){LS.del('mj_me');return startStudent()}
   if(!rec.pinHash){ME=rec;return choosePin(false)}
   ME=rec; home();
